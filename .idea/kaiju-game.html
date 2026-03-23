@@ -1,0 +1,1660 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>KAIJU 64: ARMAGEDDON (2D)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+        :root{
+            --cyan:#00f2ff;
+            --shadow: 0 18px 60px rgba(0,0,0,.35);
+        }
+        html,body{ margin:0; padding:0; overflow:hidden; background:#bfe6ff; font-family:system-ui, -apple-system, Segoe UI, sans-serif; }
+        canvas{ display:block; width:100vw; height:100vh; }
+
+        /* ===== HUD ===== */
+        .hud{
+            position:fixed;
+            left:16px;
+            top:16px;
+            z-index:50;
+            pointer-events:none;
+            color:#eaf8ff;
+            width: 260px;
+        }
+        .hudCard{
+            background: linear-gradient(180deg, rgba(2,10,20,.58), rgba(2,8,16,.40));
+            border: 1px solid rgba(0,242,255,.20);
+            border-bottom: 3px solid rgba(0,242,255,.85);
+            border-radius: 14px;
+            padding: 12px 12px 10px;
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(10px);
+        }
+        .hudTitle{
+            font-size: 11px;
+            letter-spacing: 3px;
+            color: rgba(234,248,255,.78);
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+        .score{
+            font-size: 32px;
+            font-weight: 1000;
+            color: var(--cyan);
+            text-shadow: 0 0 18px rgba(0,242,255,.22);
+            line-height: 1.05;
+            margin-bottom: 10px;
+        }
+        .row{
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            gap:10px;
+            font-size: 11px;
+            color: rgba(234,248,255,.78);
+            margin-top: 6px;
+        }
+        .bar{
+            height: 9px;
+            border-radius: 999px;
+            background: rgba(255,255,255,.10);
+            overflow:hidden;
+            border: 1px solid rgba(255,255,255,.08);
+            margin-top: 6px;
+        }
+        .fillEnergy{
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, rgba(0,242,255,.18), rgba(0,242,255,1));
+        }
+        .fillHP{
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, rgba(40,240,130,1), rgba(0,242,255,1));
+        }
+
+        /* ===== Boss HUD ===== */
+        .bossHud{
+            position: fixed;
+            right: 16px;
+            top: 16px;
+            z-index: 60;
+            display:none;
+            pointer-events:none;
+            width: min(420px, calc(100vw - 32px));
+            color:#eaf8ff;
+        }
+        .bossCard{
+            background: linear-gradient(180deg, rgba(2,10,20,.58), rgba(2,8,16,.40));
+            border: 1px solid rgba(255,120,80,.22);
+            border-bottom: 3px solid rgba(255,120,80,.85);
+            border-radius: 14px;
+            padding: 12px 12px 10px;
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(10px);
+        }
+        .bossName{
+            font-weight: 1000;
+            letter-spacing: 1px;
+            font-size: 12px;
+            color: rgba(255,210,190,.95);
+        }
+        .bossBar{ height: 10px; border-radius:999px; background: rgba(255,255,255,.10); overflow:hidden; border:1px solid rgba(255,255,255,.08); margin-top: 8px; }
+        .bossFill{ height:100%; width:100%; background: linear-gradient(90deg, rgba(255,90,90,1), rgba(255,200,90,1)); }
+
+        /* ===== Boss Spawn Event ===== */
+        .event{
+            position: fixed;
+            left: 50%;
+            top: 14px;
+            transform: translateX(-50%);
+            z-index: 90;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity .18s ease;
+        }
+        .event.on{ opacity: 1; }
+        .eventCard{
+            padding: 10px 14px;
+            border-radius: 14px;
+            background: linear-gradient(180deg, rgba(30,0,0,.55), rgba(10,0,0,.40));
+            border: 1px solid rgba(255,80,80,.35);
+            box-shadow: 0 18px 80px rgba(0,0,0,.55);
+            backdrop-filter: blur(10px);
+            text-align: center;
+            min-width: min(560px, calc(100vw - 48px));
+        }
+        .eventTitle{
+            font-weight: 1100;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: rgba(255,140,120,.95);
+            text-shadow: 0 0 22px rgba(255,80,80,.25);
+            font-size: 14px;
+            line-height: 1.2;
+        }
+        .eventSub{
+            margin-top: 4px;
+            font-size: 12px;
+            color: rgba(255,220,220,.75);
+            letter-spacing: .5px;
+        }
+
+        /* ===== Landing / Game Over overlays ===== */
+        .overlay{
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            background:
+                    radial-gradient(1200px 600px at 60% 30%, rgba(255,255,255,.45), rgba(255,255,255,0)),
+                    linear-gradient(180deg, rgba(10,30,55,.85), rgba(4,10,18,.92));
+            color: #eaf8ff;
+            padding: 24px;
+        }
+        .panel{
+            width: min(760px, 100%);
+            border-radius: 18px;
+            border: 1px solid rgba(0,242,255,.18);
+            background: linear-gradient(180deg, rgba(2,10,20,.62), rgba(2,8,16,.42));
+            box-shadow: 0 18px 80px rgba(0,0,0,.55);
+            backdrop-filter: blur(10px);
+            padding: 18px;
+        }
+        .logo{
+            font-weight: 1100;
+            letter-spacing: 2px;
+            font-size: clamp(26px, 4vw, 44px);
+            color: var(--cyan);
+            text-shadow: 0 0 26px rgba(0,242,255,.20);
+            margin: 0 0 6px 0;
+        }
+        .subtitle{
+            margin: 0 0 14px 0;
+            color: rgba(234,248,255,.78);
+            line-height: 1.5;
+            font-size: 14px;
+        }
+        .grid{
+            display:grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+            margin-top: 14px;
+        }
+        @media (min-width: 720px){
+            .grid{ grid-template-columns: 1.1fr .9fr; }
+        }
+        .card{
+            border: 1px solid rgba(255,255,255,.10);
+            border-radius: 14px;
+            background: rgba(255,255,255,.06);
+            padding: 12px 12px 10px;
+        }
+        .k{
+            display:inline-block;
+            background: rgba(0,242,255,.90);
+            color: #001018;
+            font-weight: 1000;
+            padding: 2px 8px;
+            border-radius: 6px;
+            letter-spacing: .3px;
+            margin-right: 6px;
+            font-size: 12px;
+        }
+        .btnRow{ display:flex; flex-wrap:wrap; gap:10px; margin-top: 12px; }
+        .btn{
+            pointer-events:auto;
+            cursor:pointer;
+            user-select:none;
+            border: 1px solid rgba(0,242,255,.22);
+            background: linear-gradient(180deg, rgba(0,242,255,.22), rgba(0,242,255,.10));
+            color: #eaf8ff;
+            border-radius: 12px;
+            padding: 10px 12px;
+            font-weight: 900;
+            letter-spacing: .6px;
+            box-shadow: 0 14px 40px rgba(0,242,255,.08);
+        }
+        .btn.secondary{
+            border: 1px solid rgba(255,255,255,.14);
+            background: rgba(255,255,255,.08);
+            box-shadow: none;
+            color: rgba(234,248,255,.85);
+        }
+        .small{
+            font-size: 12px;
+            color: rgba(234,248,255,.72);
+            line-height: 1.55;
+        }
+        .hidden{ display:none !important; }
+    </style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<!-- HUD -->
+<div class="hud">
+    <div class="hudCard">
+        <div class="hudTitle">Titan Overload</div>
+        <div id="score" class="score">000000</div>
+
+        <div class="row"><div>ATOMIC ENERGY</div><div id="energyText">100%</div></div>
+        <div class="bar"><div id="energyFill" class="fillEnergy"></div></div>
+
+        <div class="row" style="margin-top:10px;"><div>HEALTH</div><div id="hpText">100 / 100</div></div>
+        <div class="bar"><div id="hpFill" class="fillHP"></div></div>
+    </div>
+</div>
+
+<!-- Boss HUD -->
+<div class="bossHud" id="bossHud">
+    <div class="bossCard">
+        <div class="bossName" id="bossName">APEX ENEMY</div>
+        <div class="bossBar"><div class="bossFill" id="bossHPFill"></div></div>
+    </div>
+</div>
+
+<!-- Boss Spawn Event -->
+<div class="event" id="event">
+    <div class="eventCard">
+        <div class="eventTitle" id="eventTitle">WARNING: APEX THREAT</div>
+        <div class="eventSub" id="eventSub">SIGNAL LOCKED — ENGAGE</div>
+    </div>
+</div>
+
+<!-- Landing -->
+<div class="overlay" id="landing">
+    <div class="panel">
+        <h1 class="logo">KAIJU 64: ARMAGEDDON</h1>
+        <p class="subtitle">Tanks now have health bars + recoil/muzzle flash, boss attacks are more readable, and enemies are randomly chosen from 4 PNGs.</p>
+
+        <div class="grid">
+            <div class="card">
+                <div class="small">
+                    <div><span class="k">WASD</span> move</div>
+                    <div><span class="k">SHIFT</span> sprint</div>
+                    <div><span class="k">L-CLICK</span> atomic beam (hold)</div>
+                    <div><span class="k">R-CLICK</span> tail swipe</div>
+                    <div><span class="k">SPACE</span> stomp</div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="small">
+                    <div><span class="k">TIP</span> Red arrow always points to the boss.</div>
+                    <div style="margin-top:8px;"><span class="k">TIP</span> Crush tanks by walking over them.</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="btnRow">
+            <button class="btn" id="startBtn">Start Game</button>
+            <button class="btn secondary" id="startSilentBtn">Start (No Sound)</button>
+        </div>
+    </div>
+</div>
+
+<!-- Game Over -->
+<div class="overlay hidden" id="gameOver">
+    <div class="panel">
+        <h1 class="logo" style="color:rgba(255,120,90,.95);">GAME OVER</h1>
+        <p class="subtitle">Your titan collapsed. Try again.</p>
+        <div class="card">
+            <div class="small">Final Score: <span class="k" id="finalScore">000000</span></div>
+        </div>
+        <div class="btnRow">
+            <button class="btn" id="restartBtn">Restart</button>
+            <button class="btn secondary" id="backToMenuBtn">Back to Menu</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    (() => {
+        // ========================
+        // Canvas
+        // ========================
+        const canvas = document.getElementById("c");
+        const ctx = canvas.getContext("2d");
+
+        function resize() {
+            const dpr = Math.min(devicePixelRatio || 1, 2);
+            canvas.width = Math.floor(innerWidth * dpr);
+            canvas.height = Math.floor(innerHeight * dpr);
+            canvas.style.width = innerWidth + "px";
+            canvas.style.height = innerHeight + "px";
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.imageSmoothingEnabled = true;
+        }
+        addEventListener("resize", resize);
+        resize();
+
+        // ========================
+        // UI
+        // ========================
+        const landing = document.getElementById("landing");
+        const startBtn = document.getElementById("startBtn");
+        const startSilentBtn = document.getElementById("startSilentBtn");
+
+        const gameOver = document.getElementById("gameOver");
+        const finalScoreEl = document.getElementById("finalScore");
+        const restartBtn = document.getElementById("restartBtn");
+        const backToMenuBtn = document.getElementById("backToMenuBtn");
+
+        const elScore = document.getElementById("score");
+        const elEnergyFill = document.getElementById("energyFill");
+        const elEnergyText = document.getElementById("energyText");
+        const elHPFill = document.getElementById("hpFill");
+        const elHPText = document.getElementById("hpText");
+
+        const bossHud = document.getElementById("bossHud");
+        const bossNameEl = document.getElementById("bossName");
+        const bossHPFill = document.getElementById("bossHPFill");
+
+        const eventEl = document.getElementById("event");
+        const eventTitleEl = document.getElementById("eventTitle");
+        const eventSubEl = document.getElementById("eventSub");
+
+        // ========================
+        // Input
+        // ========================
+        const keys = new Set();
+        const mouse = { x: 0, y: 0, left: false, right: false };
+
+        addEventListener("keydown", (e) => keys.add(e.code));
+        addEventListener("keyup", (e) => keys.delete(e.code));
+        addEventListener("mousemove", (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
+        addEventListener("mousedown", (e) => { if (e.button === 0) mouse.left = true; if (e.button === 2) mouse.right = true; });
+        addEventListener("mouseup", (e) => { if (e.button === 0) mouse.left = false; if (e.button === 2) mouse.right = false; });
+        addEventListener("contextmenu", (e) => e.preventDefault());
+
+        // ========================
+        // Helpers
+        // ========================
+        const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+        const lerp = (a, b, t) => a + (b - a) * t;
+        const len = (x, y) => Math.hypot(x, y);
+        const rnd = (a, b) => a + Math.random() * (b - a);
+        const nowSec = () => performance.now() / 1000;
+        function pad6(n) { return String(n | 0).padStart(6, "0"); }
+        function hash2(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123; return s - Math.floor(s); }
+
+        // ========================
+        // Images
+        // ========================
+        const images = { player:null, buildings:[], enemies:[], tank:null };
+
+        function loadImage(url) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => resolve({ ok: true, img, url });
+                img.onerror = () => resolve({ ok: false, img: null, url });
+                img.src = url;
+            });
+        }
+
+        async function loadSequential(prefix, count, ext = "png") {
+            const out = [];
+            for (let i = 1; i <= count; i++) {
+                const url = `./assets/monsters/${prefix}${i}.${ext}`;
+                const res = await loadImage(url);
+                if (res.ok) out.push(res.img);
+                else console.warn("Missing image:", url);
+            }
+            return out;
+        }
+
+        async function loadAssets() {
+            const p = await loadImage("./assets/monsters/monster.png");
+            if (p.ok) images.player = p.img;
+            else console.warn("Missing image: ./assets/monsters/monster.png");
+
+            images.buildings = await loadSequential("building_", 4, "png");
+
+            // IMPORTANT: enemies must be randomly picked from these four PNGs
+            // This ensures we only ever pick 1..4.
+            images.enemies = await loadSequential("monster_enemy_", 4, "png");
+
+            const t = await loadImage("./assets/monsters/tank.png");
+            if (t.ok) images.tank = t.img;
+            else console.warn("Missing image: ./assets/monsters/tank.png");
+        }
+
+        // ========================
+        // Audio (optional)
+        // ========================
+        let audio = { enabled:false, ctx:null, master:null, buffers:{}, beamSource:null, beamGain:null };
+
+        async function fetchArrayBuffer(url) {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return await res.arrayBuffer();
+        }
+
+        async function loadSFX(name, url) {
+            try {
+                const ab = await fetchArrayBuffer(url);
+                const buf = await audio.ctx.decodeAudioData(ab);
+                audio.buffers[name] = buf;
+                return true;
+            } catch { return false; }
+        }
+
+        async function enableAudio() {
+            if (audio.enabled) return true;
+            audio.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            audio.master = audio.ctx.createGain();
+            audio.master.gain.value = 0.85;
+            audio.master.connect(audio.ctx.destination);
+            audio.enabled = true;
+
+            await Promise.allSettled([
+                loadSFX("beam_loop", "./assets/audio/beam_loop.ogg"),
+                loadSFX("tail", "./assets/audio/tail.ogg"),
+                loadSFX("stomp", "./assets/audio/stomp.ogg"),
+                loadSFX("destroy", "./assets/audio/destroy.ogg"),
+                loadSFX("boss_spawn", "./assets/audio/boss_spawn.ogg"),
+                loadSFX("boss_hit", "./assets/audio/boss_hit.ogg"),
+                loadSFX("player_hit", "./assets/audio/player_hit.ogg"),
+                loadSFX("tank_shoot", "./assets/audio/tank_shoot.ogg"),
+                loadSFX("tank_explode", "./assets/audio/tank_explode.ogg"),
+                loadSFX("boss_charge", "./assets/audio/boss_charge.ogg"),
+                loadSFX("boss_slam", "./assets/audio/boss_slam.ogg")
+            ]);
+
+            if (audio.ctx.state === "suspended") await audio.ctx.resume();
+            return true;
+        }
+
+        function playOneShot(name, { volume = 0.7, rate = 1.0 } = {}) {
+            if (!audio.enabled) return;
+            const buf = audio.buffers[name];
+            if (!buf) return;
+            const src = audio.ctx.createBufferSource();
+            src.buffer = buf;
+            src.playbackRate.value = rate;
+            const g = audio.ctx.createGain();
+            g.gain.value = volume;
+            src.connect(g);
+            g.connect(audio.master);
+            src.start();
+        }
+
+        function setBeamLoop(on) {
+            if (!audio.enabled) return;
+            const buf = audio.buffers["beam_loop"];
+            if (!buf) return;
+
+            if (on) {
+                if (audio.beamSource) return;
+                const src = audio.ctx.createBufferSource();
+                src.buffer = buf;
+                src.loop = true;
+                const g = audio.ctx.createGain();
+                g.gain.value = 0.0;
+                src.connect(g);
+                g.connect(audio.master);
+                src.start();
+                audio.beamSource = src;
+                audio.beamGain = g;
+            } else {
+                if (!audio.beamSource) return;
+                try { audio.beamSource.stop(); } catch {}
+                audio.beamSource = null;
+                audio.beamGain = null;
+            }
+        }
+
+        function updateBeamVolume(target) {
+            if (!audio.enabled || !audio.beamGain) return;
+            audio.beamGain.gain.value = lerp(audio.beamGain.gain.value, target, 0.14);
+        }
+
+        // ========================
+        // Render helpers
+        // ========================
+        function drawShadow(x, y, rx, ry, a) {
+            ctx.save();
+            ctx.fillStyle = `rgba(0,0,0,${a})`;
+            ctx.beginPath();
+            ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // anim = { sx, sy, rot, ox, oy }
+        function drawGrounded(img, x, yGround, renderW, facing = 1, alpha = 1, anim = null) {
+            const renderH = (img.height / img.width) * renderW;
+            const sx = anim?.sx ?? 1;
+            const sy = anim?.sy ?? 1;
+            const rot = anim?.rot ?? 0;
+            const ox = anim?.ox ?? 0;
+            const oy = anim?.oy ?? 0;
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.translate(x + ox, yGround + oy);
+            ctx.scale(facing < 0 ? -1 : 1, 1);
+            ctx.rotate(rot);
+            ctx.scale(sx, sy);
+            ctx.drawImage(img, -renderW / 2, -renderH, renderW, renderH);
+            ctx.restore();
+            return renderH;
+        }
+
+        // tiny world-space health bar (for tanks)
+        function drawWorldHPBar(x, y, w, h, pct, colFill, colBack="rgba(0,0,0,0.35)", colStroke="rgba(255,255,255,0.18)") {
+            pct = clamp(pct, 0, 1);
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = colBack;
+            ctx.strokeStyle = colStroke;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(-w/2, -h/2, w, h, h/2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = colFill;
+            ctx.beginPath();
+            ctx.roundRect(-w/2, -h/2, w * pct, h, h/2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // ========================
+        // Game state
+        // ========================
+        let running = false;
+        let time = 0;
+        let score = 0;
+        let shake = 0;
+
+        const cam = { x: 0, y: 0 };
+
+        const player = {
+            x: 0, y: 0,
+            vx: 0, vy: 0,
+            facing: 1,
+            energy: 100,
+            stompCd: 0,
+            hp: 100,
+            maxHP: 100,
+            invuln: 0
+        };
+
+        function setScore(v) { score = v; elScore.textContent = pad6(score); }
+        function addScore(v) { setScore(score + v); }
+        function addShake(a) { shake = Math.min(26, shake + a); }
+
+        function updateHUD() {
+            elEnergyFill.style.width = player.energy.toFixed(1) + "%";
+            elEnergyText.textContent = player.energy.toFixed(0) + "%";
+            elHPFill.style.width = ((player.hp / player.maxHP) * 100).toFixed(2) + "%";
+            elHPText.textContent = `${Math.ceil(player.hp)} / ${player.maxHP}`;
+        }
+
+        const particles = [];
+        function emit(x, y, count, col, speedMin, speedMax, lifeMin, lifeMax, gravity = 320, sizeMin = 2, sizeMax = 7) {
+            for (let i = 0; i < count; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const s = rnd(speedMin, speedMax);
+                particles.push({
+                    x, y,
+                    vx: Math.cos(a) * s,
+                    vy: Math.sin(a) * s,
+                    g: gravity,
+                    life: rnd(lifeMin, lifeMax),
+                    col,
+                    size: rnd(sizeMin, sizeMax)
+                });
+            }
+        }
+
+        function damagePlayer(amount) {
+            if (player.invuln > 0) return;
+            player.hp = Math.max(0, player.hp - amount);
+            player.invuln = 0.45;
+            updateHUD();
+            addShake(1.2);
+            if (audio.enabled) playOneShot("player_hit", { volume: 0.85, rate: rnd(0.95, 1.05) });
+            emit(player.x, player.y - 40, 20, "rgba(120,120,120,0.80)", 60, 260, 0.18, 0.75, 920, 2, 6);
+            if (player.hp <= 0) endGame();
+        }
+
+        // ========================
+        // Buildings (respawn after 30s)
+        // ========================
+        const roads = [];
+        const buildings = [];
+
+        function spawnCity() {
+            roads.length = 0;
+            buildings.length = 0;
+
+            const grid = 260;
+            const extent = 5600;
+            const roadW = 44;
+
+            for (let x = -extent; x <= extent; x += grid) roads.push({ x1: x, y1: -extent, x2: x, y2: extent, w: roadW });
+            for (let y = -extent; y <= extent; y += grid) roads.push({ x1: -extent, y1: y, x2: extent, y2: y, w: roadW });
+
+            for (let bx = -extent; bx <= extent; bx += grid) {
+                for (let by = -extent; by <= extent; by += grid) {
+                    const count = (hash2(bx, by) > 0.35) ? 7 : 5;
+
+                    for (let i = 0; i < count; i++) {
+                        const px = bx + rnd(-grid * 0.30, grid * 0.30);
+                        const py = by + rnd(-grid * 0.30, grid * 0.30);
+
+                        if (Math.abs((px % grid + grid) % grid - grid / 2) < roadW * 0.6) continue;
+                        if (Math.abs((py % grid + grid) % grid - grid / 2) < roadW * 0.6) continue;
+
+                        buildings.push({
+                            x: px, y: py,
+                            alive: true,
+                            respawnAt: 0,
+                            respawnFade: 1,
+                            imgIndex: (Math.random() * 4) | 0,
+                            scale: rnd(0.85, 1.35)
+                        });
+                    }
+                }
+            }
+        }
+
+        function destroyBuilding(b, fxX, fxY) {
+            b.alive = false;
+            b.respawnAt = time + 30;
+            b.respawnFade = 0;
+            addScore(5000);
+            emit(fxX, fxY, 44, "rgba(150,250,255,0.85)", 80, 360, 0.12, 0.55, 260, 2, 6);
+            emit(fxX, fxY, 56, "rgba(170,170,170,0.85)", 60, 340, 0.22, 0.95, 680, 2, 7);
+            addShake(1.0);
+            if (audio.enabled) playOneShot("destroy", { volume: 0.75, rate: rnd(0.9, 1.1) });
+        }
+
+        // ========================
+        // Boss + clearer attacks
+        // ========================
+        const boss = {
+            active: false,
+            x: 0, y: 0,
+            vx: 0, vy: 0,
+            facing: -1,
+            hp: 0,
+            maxHP: 0,
+            speed: 150,
+            imgIndex: 0,
+
+            // attacks
+            phase: "idle",        // idle | charge | slam
+            phaseT: 0,
+            slamCd: 0,
+            slamRadius: 0,
+            slamDidDamage: false,
+
+            // sfx throttle
+            hitSfxCd: 0
+        };
+
+        let nextBossAt = 30;
+
+        // spawn title flash
+        const eventFX = { t: 0, max: 0 };
+
+        function showBossEvent(title, sub, duration = 2.2) {
+            eventTitleEl.textContent = title;
+            eventSubEl.textContent = sub;
+            eventFX.t = duration;
+            eventFX.max = duration;
+            eventEl.classList.add("on");
+        }
+        function hideBossEvent() { eventEl.classList.remove("on"); }
+
+        function scheduleNextBoss(now) { nextBossAt = now + rnd(45, 75); }
+
+        function spawnBoss() {
+            const ang = Math.random() * Math.PI * 2;
+            const dist = rnd(1200, 1900);
+
+            boss.x = player.x + Math.cos(ang) * dist;
+            boss.y = player.y + Math.sin(ang) * dist;
+            boss.vx = 0; boss.vy = 0;
+            boss.facing = boss.x < player.x ? 1 : -1;
+
+            boss.active = true;
+            boss.maxHP = 2400;
+            boss.hp = boss.maxHP;
+            boss.speed = rnd(130, 175);
+
+            // RANDOMIZED from the four enemy PNGs (monster_enemy_1..4)
+            boss.imgIndex = (Math.random() * Math.max(1, images.enemies.length)) | 0;
+
+            boss.phase = "idle";
+            boss.phaseT = 0;
+            boss.slamCd = rnd(2.5, 4.2);
+            boss.slamRadius = 0;
+            boss.slamDidDamage = false;
+
+            boss.hitSfxCd = 0;
+
+            bossNameEl.textContent = "APEX ENEMY";
+            bossHPFill.style.width = "100%";
+            bossHud.style.display = "block";
+
+            showBossEvent("WARNING: APEX THREAT", "SIGNAL LOCKED — ENGAGE", 2.4);
+            if (audio.enabled) playOneShot("boss_spawn", { volume: 0.95, rate: rnd(0.95, 1.05) });
+
+            scheduleNextBoss(time);
+        }
+
+        function despawnBoss() {
+            boss.active = false;
+            bossHud.style.display = "none";
+            scheduleNextBoss(time);
+        }
+
+        function damageBoss(amount) {
+            if (!boss.active) return;
+            boss.hp = Math.max(0, boss.hp - amount);
+            bossHPFill.style.width = ((boss.hp / boss.maxHP) * 100).toFixed(2) + "%";
+
+            if (audio.enabled && boss.hitSfxCd <= 0) {
+                playOneShot("boss_hit", { volume: 0.6, rate: rnd(0.92, 1.08) });
+                boss.hitSfxCd = 0.12;
+            }
+
+            if (boss.hp <= 0) {
+                addScore(30000);
+                emit(boss.x, boss.y - 60, 160, "rgba(255,120,70,0.90)", 80, 520, 0.18, 1.2, 820, 2, 9);
+                emit(boss.x, boss.y - 60, 220, "rgba(180,180,180,0.95)", 60, 520, 0.25, 1.6, 980, 2, 10);
+                addShake(7.0);
+                if (audio.enabled) playOneShot("destroy", { volume: 0.95, rate: 0.85 });
+                despawnBoss();
+            }
+        }
+
+        // Off-screen boss arrow
+        function drawBossArrowScreen() {
+            if (!boss.active) return;
+
+            const bx = boss.x - cam.x;
+            const by = boss.y - cam.y;
+
+            const cx = innerWidth * 0.5;
+            const cy = innerHeight * 0.5;
+
+            const dx = bx - cx;
+            const dy = by - cy;
+
+            const onScreen = (bx >= 0 && bx <= innerWidth && by >= 0 && by <= innerHeight);
+            const ang = Math.atan2(dy, dx);
+
+            const pad = 34;
+            const halfW = innerWidth * 0.5 - pad;
+            const halfH = innerHeight * 0.5 - pad;
+
+            const tx = Math.cos(ang);
+            const ty = Math.sin(ang);
+            const eps = 1e-6;
+            const sx = halfW / Math.max(eps, Math.abs(tx));
+            const sy = halfH / Math.max(eps, Math.abs(ty));
+            const s = Math.min(sx, sy);
+
+            const px = cx + tx * s;
+            const py = cy + ty * s;
+
+            const pulse = 0.5 + 0.5 * Math.sin(time * 8);
+            const alpha = onScreen ? 0.20 + 0.15 * pulse : 0.70 + 0.25 * pulse;
+
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(ang);
+
+            ctx.globalCompositeOperation = "lighter";
+
+            ctx.fillStyle = `rgba(255,40,40,${0.22 * alpha})`;
+            ctx.beginPath();
+            ctx.moveTo(22, 0);
+            ctx.lineTo(-12, -16);
+            ctx.lineTo(-12, 16);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = `rgba(255,80,80,${alpha})`;
+            ctx.beginPath();
+            ctx.moveTo(18, 0);
+            ctx.lineTo(-10, -12);
+            ctx.lineTo(-10, 12);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = `rgba(255,220,220,${0.45 * alpha})`;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.globalCompositeOperation = "source-over";
+            ctx.restore();
+        }
+
+        // ========================
+        // Tanks (Option A + health bars)
+        // ========================
+        const tanks = [];
+        const tankBullets = [];
+
+        const tankCfg = {
+            maxAlive: 18,
+            spawnEvery: [2.8, 4.8],
+            chaseSpeed: 160,
+            shootRange: 620,
+            shootEvery: [1.2, 2.1],
+            bulletSpeed: 520,
+            bulletDmg: 4,
+            crushRadius: 70,
+            hitRadius: 22,
+            maxHP: 60
+        };
+
+        let nextTankSpawnAt = 3;
+
+        function spawnTank() {
+            if (!images.tank) return;
+            const ang = Math.random() * Math.PI * 2;
+            const dist = rnd(900, 1400);
+            tanks.push({
+                x: player.x + Math.cos(ang) * dist,
+                y: player.y + Math.sin(ang) * dist,
+                vx: 0, vy: 0,
+                facing: 1,
+                shootCd: rnd(tankCfg.shootEvery[0], tankCfg.shootEvery[1]),
+                alive: true,
+                wob: rnd(0, Math.PI * 2),
+                hp: tankCfg.maxHP,
+                maxHP: tankCfg.maxHP,
+                recoil: 0,
+                muzzle: 0,
+                hitFlash: 0
+            });
+        }
+
+        function damageTank(tk, dmg) {
+            if (!tk.alive) return;
+            tk.hp = Math.max(0, tk.hp - dmg);
+            tk.hitFlash = 0.12;
+            if (tk.hp <= 0) killTank(tk);
+        }
+
+        function killTank(tk) {
+            tk.alive = false;
+            addScore(800);
+            addShake(0.35);
+            emit(tk.x, tk.y - 20, 18, "rgba(170,170,170,0.85)", 60, 260, 0.18, 0.7, 820, 2, 6);
+            if (audio.enabled) playOneShot("tank_explode", { volume: 0.65, rate: rnd(0.95, 1.05) });
+        }
+
+        function tankShoot(tk) {
+            const dx = player.x - tk.x;
+            const dy = player.y - tk.y;
+            const L = Math.max(1, len(dx, dy));
+            const ux = dx / L, uy = dy / L;
+
+            // recoil + muzzle flash
+            tk.recoil = 1;
+            tk.muzzle = 1;
+
+            tankBullets.push({
+                x: tk.x + ux * 18,
+                y: (tk.y - 18) + uy * 18,
+                vx: ux * tankCfg.bulletSpeed,
+                vy: uy * tankCfg.bulletSpeed,
+                life: 2.2
+            });
+
+            if (audio.enabled) playOneShot("tank_shoot", { volume: 0.45, rate: rnd(0.95, 1.08) });
+        }
+
+        // ========================
+        // Attacks / FX
+        // ========================
+        const fx = { beam: null, stomp: 0, flash: 0 };
+
+        function beamAttack(dt) {
+            const firing = (mouse.left && player.energy >= 6);
+
+            if (firing && audio.enabled) setBeamLoop(true);
+            if (!firing) setBeamLoop(false);
+
+            if (!firing) { updateBeamVolume(0); return; }
+
+            player.energy -= 52 * dt;
+            addShake(0.85);
+            fx.flash = Math.min(1, fx.flash + 1.8 * dt);
+
+            updateBeamVolume(0.35);
+
+            const aimX = cam.x + mouse.x;
+            const aimY = cam.y + mouse.y;
+            const dx = aimX - player.x;
+            const dy = aimY - player.y;
+            const L = Math.max(1, len(dx, dy));
+            const ux = dx / L, uy = dy / L;
+
+            const maxDist = 1100;
+            const thickness = 72;
+            const x2 = player.x + ux * maxDist;
+            const y2 = player.y + uy * maxDist;
+
+            emit(player.x + ux * 64, player.y + uy * 64, 8, "rgba(130,248,255,0.90)", 60, 240, 0.06, 0.22, 140, 2, 4);
+
+            // buildings
+            for (const b of buildings) {
+                if (!b.alive) continue;
+                const cx = b.x;
+                const cy = b.y - 120;
+
+                const vx = x2 - player.x, vy = y2 - player.y;
+                const wx = cx - player.x, wy = cy - player.y;
+                const vv = vx * vx + vy * vy;
+
+                const tt = clamp((wx * vx + wy * vy) / vv, 0, 1);
+                const px = player.x + vx * tt;
+                const py = player.y + vy * tt;
+
+                const dist = len(cx - px, cy - py);
+                if (dist < thickness && len(px - player.x, py - player.y) > 90) destroyBuilding(b, cx, cy);
+            }
+
+            // tanks (beam damages them; not instant unless you keep it on them)
+            for (const tk of tanks) {
+                if (!tk.alive) continue;
+                const cx = tk.x, cy = tk.y - 18;
+
+                const vx = x2 - player.x, vy = y2 - player.y;
+                const wx = cx - player.x, wy = cy - player.y;
+                const vv = vx * vx + vy * vy;
+
+                const tt = clamp((wx * vx + wy * vy) / vv, 0, 1);
+                const px = player.x + vx * tt;
+                const py = player.y + vy * tt;
+
+                const dist = len(cx - px, cy - py);
+                if (dist < 70 && len(px - player.x, py - player.y) > 90) {
+                    damageTank(tk, 90 * dt); // DPS
+                }
+            }
+
+            // boss
+            if (boss.active) {
+                const cx = boss.x;
+                const cy = boss.y - 170;
+
+                const vx = x2 - player.x, vy = y2 - player.y;
+                const wx = cx - player.x, wy = cy - player.y;
+                const vv = vx * vx + vy * vy;
+
+                const tt = clamp((wx * vx + wy * vy) / vv, 0, 1);
+                const px = player.x + vx * tt;
+                const py = player.y + vy * tt;
+
+                const dist = len(cx - px, cy - py);
+                if (dist < 120 && len(px - player.x, py - player.y) > 120) {
+                    damageBoss(240 * dt);
+                    emit(px, py, 3, "rgba(130,248,255,0.70)", 20, 90, 0.06, 0.18, 120, 2, 4);
+                }
+            }
+
+            fx.beam = { x1: player.x, y1: player.y, x2, y2, t: 0.07, p: 0.0 };
+        }
+
+        let lastTailSfxAt = -999;
+        function tailAttack(dt) {
+            if (!mouse.right) return;
+
+            if (audio.enabled && nowSec() - lastTailSfxAt > 0.22) {
+                playOneShot("tail", { volume: 0.75, rate: rnd(0.95, 1.08) });
+                lastTailSfxAt = nowSec();
+            }
+
+            const range = 260;
+
+            for (const b of buildings) {
+                if (!b.alive) continue;
+                const d = len(b.x - player.x, b.y - player.y);
+                if (d < range) destroyBuilding(b, b.x, b.y - 120);
+            }
+
+            for (const tk of tanks) {
+                if (!tk.alive) continue;
+                const d = len(tk.x - player.x, tk.y - player.y);
+                if (d < 260) damageTank(tk, 30); // chunk damage
+            }
+
+            if (boss.active) {
+                const d = len(boss.x - player.x, boss.y - player.y);
+                if (d < 360) damageBoss(200 * dt);
+            }
+
+            addShake(0.7);
+        }
+
+        function stompAttack() {
+            if (!keys.has("Space")) return;
+            if (player.stompCd > 0) return;
+            if (player.energy < 22) return;
+
+            player.energy -= 22;
+            player.stompCd = 0.72;
+            addShake(2.1);
+            fx.stomp = 0.22;
+
+            if (audio.enabled) playOneShot("stomp", { volume: 0.9, rate: rnd(0.95, 1.05) });
+
+            const range = 430;
+
+            for (const b of buildings) {
+                if (!b.alive) continue;
+                const d = len(b.x - player.x, b.y - player.y);
+                if (d < range) destroyBuilding(b, b.x, b.y - 120);
+            }
+
+            for (const tk of tanks) {
+                if (!tk.alive) continue;
+                const d = len(tk.x - player.x, tk.y - player.y);
+                if (d < 420) damageTank(tk, 45);
+            }
+
+            if (boss.active) {
+                const d = len(boss.x - player.x, boss.y - player.y);
+                if (d < 560) damageBoss(280);
+            }
+        }
+
+        // ========================
+        // Draw: sky/roads/buildings + characters
+        // ========================
+        function drawSkyDay() {
+            const g = ctx.createLinearGradient(0, 0, 0, innerHeight);
+            g.addColorStop(0, "rgba(168,220,255,1)");
+            g.addColorStop(0.55, "rgba(214,244,255,1)");
+            g.addColorStop(1, "rgba(248,254,255,1)");
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, innerWidth, innerHeight);
+
+            ctx.globalCompositeOperation = "lighter";
+            const sun = ctx.createRadialGradient(innerWidth * 0.78, innerHeight * 0.18, 8, innerWidth * 0.78, innerHeight * 0.18, innerWidth * 0.36);
+            sun.addColorStop(0, "rgba(255,255,255,0.55)");
+            sun.addColorStop(1, "rgba(255,255,255,0)");
+            ctx.fillStyle = sun;
+            ctx.fillRect(0, 0, innerWidth, innerHeight);
+            ctx.globalCompositeOperation = "source-over";
+        }
+
+        function drawRoadsAndGround() {
+            ctx.fillStyle = "rgba(208,218,226,1)";
+            ctx.fillRect(cam.x - 10000, cam.y - 10000, 20000, 20000);
+
+            ctx.fillStyle = "rgba(86,92,104,1)";
+            for (const r of roads) {
+                if (r.x1 === r.x2) {
+                    const x = r.x1 - r.w * 0.5;
+                    ctx.fillRect(x, -10000, r.w, 20000);
+                } else {
+                    const y = r.y1 - r.w * 0.5;
+                    ctx.fillRect(-10000, y, 20000, r.w);
+                }
+            }
+        }
+
+        function drawBuildings() {
+            for (const b of buildings) {
+                if (!b.alive) continue;
+
+                drawShadow(b.x, b.y + 18, 120, 32, 0.10);
+
+                const img = images.buildings[b.imgIndex] || images.buildings[0];
+                const alpha = clamp(b.respawnFade, 0, 1);
+
+                const sway = Math.sin(time * 0.8 + (b.x + b.y) * 0.002) * 0.006;
+
+                if (img) {
+                    const w = 340 * b.scale;
+                    drawGrounded(img, b.x, b.y + 18, w, 1, alpha, { rot: sway });
+                }
+            }
+        }
+
+        function drawTanks() {
+            for (const tk of tanks) {
+                if (!tk.alive) continue;
+                if (!images.tank) continue;
+
+                const speed = len(tk.vx, tk.vy);
+                const tMove = clamp(speed / 200, 0, 1);
+                const bob = Math.sin(time * (10 + 18 * tMove) + tk.wob) * (1.2 + 1.8 * tMove);
+                const tilt = Math.sin(time * (6 + 10 * tMove) + tk.wob) * (0.02 + 0.03 * tMove);
+
+                // recoil anim
+                const r = tk.recoil;
+                const recoilOx = -tk.facing * (6 * r);
+                const jitterOx = Math.sin(time * (18 + 22 * tMove) + tk.wob) * (0.6 + 0.8 * tMove);
+                const jitterOy = Math.sin(time * (22 + 28 * tMove) + tk.wob) * (0.3 + 0.5 * tMove);
+
+                drawShadow(tk.x, tk.y + 8, 34 + 8 * tMove, 12 + 3 * tMove, 0.16);
+
+                const alpha = tk.hitFlash > 0 ? (0.55 + 0.45 * Math.sin(time * 50)) : 1;
+
+                drawGrounded(images.tank, tk.x, tk.y + 8, 78, tk.facing, alpha, {
+                    sx: 1 + Math.sin(time * (10 + 16 * tMove) + tk.wob) * 0.02,
+                    sy: 1 - Math.sin(time * (10 + 16 * tMove) + tk.wob) * 0.015,
+                    rot: tilt,
+                    ox: recoilOx + jitterOx,
+                    oy: bob + jitterOy
+                });
+
+                // muzzle flash (screen/world space)
+                if (tk.muzzle > 0) {
+                    const a = tk.muzzle;
+                    ctx.save();
+                    ctx.globalCompositeOperation = "lighter";
+                    ctx.fillStyle = `rgba(255,220,120,${0.9 * a})`;
+                    ctx.beginPath();
+                    ctx.arc(tk.x + tk.facing * 34, tk.y - 20, 4 + 8 * a, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // tank HP bar above tank
+                drawWorldHPBar(tk.x, tk.y - 72, 62, 7, tk.hp / tk.maxHP, "rgba(255,120,120,0.95)");
+            }
+
+            // bullets
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+            ctx.fillStyle = "rgba(255,210,120,0.9)";
+            for (const b of tankBullets) {
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function drawPlayer() {
+            const v = len(player.vx, player.vy);
+            const walkT = clamp(v / 520, 0, 1);
+
+            const step = Math.sin(time * (7 + 11 * walkT));
+            const bob = Math.sin(time * (6 + 10 * walkT)) * (2 + 4 * walkT);
+
+            const squash = 1 + step * (0.03 + 0.05 * walkT);
+            const stretch = 1 - step * (0.02 + 0.04 * walkT);
+
+            const beaming = (mouse.left && player.energy > 6);
+            const aimTilt = beaming ? clamp((mouse.x - innerWidth * 0.5) / (innerWidth * 0.5), -1, 1) * 0.06 : 0;
+            const walkTilt = Math.sin(time * (3 + 4 * walkT)) * (0.02 * walkT);
+
+            const hurt = player.invuln > 0;
+            const alpha = hurt ? (0.55 + 0.45 * Math.sin(time * 40)) : 1;
+
+            drawShadow(player.x, player.y + 16, 80 + 12 * walkT, 24 + 6 * walkT, 0.14);
+
+            if (beaming) {
+                ctx.save();
+                ctx.globalCompositeOperation = "lighter";
+                const gg = ctx.createRadialGradient(player.x, player.y - 80, 10, player.x, player.y - 80, 240);
+                gg.addColorStop(0, "rgba(0,242,255,0.10)");
+                gg.addColorStop(1, "rgba(0,242,255,0)");
+                ctx.fillStyle = gg;
+                ctx.fillRect(player.x - 280, player.y - 340, 560, 560);
+                ctx.restore();
+            }
+
+            if (images.player) {
+                drawGrounded(images.player, player.x, player.y + 16, 260, player.facing, alpha, {
+                    sx: squash,
+                    sy: stretch,
+                    rot: aimTilt + walkTilt,
+                    oy: bob
+                });
+            }
+        }
+
+        function drawBoss() {
+            if (!boss.active) return;
+
+            const breathe = (Math.sin(time * 2.1) * 0.5 + 0.5);
+            const bob = (breathe - 0.5) * 7;
+            const squash = 1 + (breathe - 0.5) * 0.05;
+            const stretch = 1 - (breathe - 0.5) * 0.04;
+            const sway = Math.sin(time * 1.2) * 0.02;
+
+            drawShadow(boss.x, boss.y + 22, 130 + breathe * 10, 40 + breathe * 4, 0.18);
+
+            const img = images.enemies[boss.imgIndex] || images.enemies[0];
+            if (img) {
+                drawGrounded(img, boss.x, boss.y + 22, 380, boss.facing, 1, { sx: squash, sy: stretch, rot: sway, oy: bob });
+            }
+
+            // clearer attacks: "charge ring" + "slam telegraph"
+            if (boss.phase === "charge") {
+                const a = clamp(boss.phaseT / 0.9, 0, 1);
+                ctx.save();
+                ctx.globalCompositeOperation = "lighter";
+                ctx.strokeStyle = `rgba(255,60,60,${0.12 + 0.18 * a})`;
+                ctx.lineWidth = 18;
+                ctx.beginPath();
+                ctx.arc(boss.x, boss.y - 60, 220 + 40 * a, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+            if (boss.phase === "slam") {
+                const r = boss.slamRadius;
+                ctx.save();
+                ctx.globalCompositeOperation = "lighter";
+                ctx.strokeStyle = `rgba(255,80,80,${0.16})`;
+                ctx.lineWidth = 10;
+                ctx.beginPath();
+                ctx.arc(boss.x, boss.y, r, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        function drawFX() {
+            // beam
+            if (fx.beam) {
+                const { x1, y1, x2, y2, p } = fx.beam;
+                ctx.globalCompositeOperation = "lighter";
+                ctx.lineCap = "round";
+
+                ctx.strokeStyle = `rgba(0,242,255,${0.12 + 0.10 * p})`;
+                ctx.lineWidth = 54;
+                ctx.beginPath(); ctx.moveTo(x1, y1 - 60); ctx.lineTo(x2, y2 - 60); ctx.stroke();
+
+                ctx.strokeStyle = `rgba(130,248,255,${0.30 + 0.12 * p})`;
+                ctx.lineWidth = 20;
+                ctx.beginPath(); ctx.moveTo(x1, y1 - 60); ctx.lineTo(x2, y2 - 60); ctx.stroke();
+
+                ctx.strokeStyle = "rgba(255,255,255,0.90)";
+                ctx.lineWidth = 8;
+                ctx.beginPath(); ctx.moveTo(x1, y1 - 60); ctx.lineTo(x2, y2 - 60); ctx.stroke();
+
+                ctx.globalCompositeOperation = "source-over";
+            }
+
+            // stomp ring
+            if (fx.stomp > 0) {
+                const a = fx.stomp / 0.22;
+                ctx.globalCompositeOperation = "lighter";
+                ctx.strokeStyle = `rgba(0,242,255,${0.18 * a})`;
+                ctx.lineWidth = 12;
+                ctx.beginPath();
+                ctx.arc(player.x, player.y, 520 * (1 - a + 0.2), 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.globalCompositeOperation = "source-over";
+            }
+
+            // particles
+            for (const p of particles) {
+                const a = clamp(p.life / 1.0, 0, 1);
+                const col = p.col
+                    .replace("0.90", String(0.90 * a))
+                    .replace("0.95", String(0.95 * a))
+                    .replace("0.85", String(0.85 * a));
+                ctx.fillStyle = col;
+                ctx.fillRect(p.x, p.y, p.size, p.size);
+            }
+
+            // flash
+            if (fx.flash > 0) {
+                ctx.globalCompositeOperation = "lighter";
+                ctx.fillStyle = `rgba(0,242,255,${0.05 * fx.flash})`;
+                ctx.fillRect(0, 0, innerWidth, innerHeight);
+                ctx.globalCompositeOperation = "source-over";
+            }
+        }
+
+        // ========================
+        // Update
+        // ========================
+        function update(dt) {
+            if (!running) return;
+            time += dt;
+
+            // boss spawn event timer (background flash)
+            if (eventFX.t > 0) {
+                eventFX.t = Math.max(0, eventFX.t - dt);
+                const u = 1 - (eventFX.t / Math.max(0.0001, eventFX.max));
+                const pulse = 0.5 + 0.5 * Math.sin(time * 18);
+                const alpha = (1 - u) * 0.25 + pulse * 0.6;
+                document.body.style.background = `rgba(255, 60, 60, ${0.10 * alpha})`;
+                if (eventFX.t <= 0) {
+                    eventEl.classList.remove("on");
+                    document.body.style.background = "#bfe6ff";
+                }
+            }
+
+            // building respawn
+            for (const b of buildings) {
+                if (!b.alive && b.respawnAt > 0 && time >= b.respawnAt) {
+                    b.alive = true;
+                    b.respawnAt = 0;
+                    b.respawnFade = 0.001;
+                }
+                if (b.alive) b.respawnFade = clamp(b.respawnFade + dt * 3.0, 0, 1);
+            }
+
+            // movement
+            const sprint = keys.has("ShiftLeft") || keys.has("ShiftRight");
+            const spd = sprint ? 560 : 380;
+
+            let ax = 0, ay = 0;
+            if (keys.has("KeyW")) ay -= 1;
+            if (keys.has("KeyS")) ay += 1;
+            if (keys.has("KeyA")) ax -= 1;
+            if (keys.has("KeyD")) ax += 1;
+
+            const al = Math.max(1e-6, len(ax, ay));
+            ax /= al; ay /= al;
+
+            player.vx = lerp(player.vx, ax * spd, 0.14);
+            player.vy = lerp(player.vy, ay * spd, 0.14);
+            player.x += player.vx * dt;
+            player.y += player.vy * dt;
+
+            if (Math.abs(player.vx) > 2) player.facing = player.vx > 0 ? 1 : -1;
+
+            // energy regen
+            player.energy = Math.min(100, player.energy + (sprint ? 11 : 20) * dt);
+
+            player.invuln = Math.max(0, player.invuln - dt);
+            player.stompCd = Math.max(0, player.stompCd - dt);
+
+            // spawn boss
+            if (!boss.active && time >= nextBossAt) spawnBoss();
+
+            // spawn tanks
+            if (images.tank) {
+                const aliveTanks = tanks.reduce((acc, t) => acc + (t.alive ? 1 : 0), 0);
+                if (aliveTanks < tankCfg.maxAlive && time >= nextTankSpawnAt) {
+                    spawnTank();
+                    nextTankSpawnAt = time + rnd(tankCfg.spawnEvery[0], tankCfg.spawnEvery[1]);
+                }
+            }
+
+            // boss AI + clearer slam attack
+            if (boss.active) {
+                boss.hitSfxCd = Math.max(0, boss.hitSfxCd - dt);
+
+                const dx = player.x - boss.x;
+                const dy = player.y - boss.y;
+                const L = Math.max(1, len(dx, dy));
+                const ux = dx / L, uy = dy / L;
+
+                boss.facing = dx >= 0 ? 1 : -1;
+
+                // attack state machine:
+                // - idle: chase
+                // - charge: slow down, telegraph ring (0.9s)
+                // - slam: expanding ring, damage once if player in ring near peak
+                boss.slamCd = Math.max(0, boss.slamCd - dt);
+
+                if (boss.phase === "idle") {
+                    const desired = 320;
+                    const move = (L > desired) ? 1 : 0.35;
+                    boss.vx = lerp(boss.vx, ux * boss.speed * move, 0.05);
+                    boss.vy = lerp(boss.vy, uy * boss.speed * move, 0.05);
+
+                    if (boss.slamCd <= 0) {
+                        boss.phase = "charge";
+                        boss.phaseT = 0.9;
+                        boss.vx *= 0.2; boss.vy *= 0.2;
+                        boss.slamDidDamage = false;
+                        if (audio.enabled) playOneShot("boss_charge", { volume: 0.85, rate: rnd(0.95, 1.05) });
+                        showBossEvent("APEX ATTACK", "INCOMING SHOCKWAVE", 1.1);
+                    }
+                } else if (boss.phase === "charge") {
+                    boss.phaseT -= dt;
+                    boss.vx = lerp(boss.vx, 0, 0.08);
+                    boss.vy = lerp(boss.vy, 0, 0.08);
+
+                    if (boss.phaseT <= 0) {
+                        boss.phase = "slam";
+                        boss.phaseT = 0.55;
+                        boss.slamRadius = 0;
+                        boss.slamDidDamage = false;
+                        if (audio.enabled) playOneShot("boss_slam", { volume: 0.95, rate: rnd(0.95, 1.05) });
+                        addShake(2.5);
+                    }
+                } else if (boss.phase === "slam") {
+                    boss.phaseT -= dt;
+                    const u = 1 - clamp(boss.phaseT / 0.55, 0, 1);
+                    boss.slamRadius = 40 + u * 520;
+
+                    // damage window near 70% expansion
+                    if (!boss.slamDidDamage && u > 0.62 && u < 0.82) {
+                        const d = len(player.x - boss.x, player.y - boss.y);
+                        if (d < boss.slamRadius) damagePlayer(18);
+                        boss.slamDidDamage = true;
+                    }
+
+                    if (boss.phaseT <= 0) {
+                        boss.phase = "idle";
+                        boss.slamCd = rnd(2.7, 4.4);
+                    }
+                }
+
+                boss.x += boss.vx * dt;
+                boss.y += boss.vy * dt;
+
+                bossHPFill.style.width = ((boss.hp / boss.maxHP) * 100).toFixed(2) + "%";
+            }
+
+            // tanks AI + crush + shoot
+            for (const tk of tanks) {
+                if (!tk.alive) continue;
+
+                // decay visual effects
+                tk.recoil = Math.max(0, tk.recoil - dt * 7);
+                tk.muzzle = Math.max(0, tk.muzzle - dt * 10);
+                tk.hitFlash = Math.max(0, tk.hitFlash - dt);
+
+                const dx = player.x - tk.x;
+                const dy = player.y - tk.y;
+                const L = Math.max(1, len(dx, dy));
+                const ux = dx / L, uy = dy / L;
+
+                tk.facing = dx >= 0 ? 1 : -1;
+
+                tk.vx = lerp(tk.vx, ux * tankCfg.chaseSpeed, 0.07);
+                tk.vy = lerp(tk.vy, uy * tankCfg.chaseSpeed, 0.07);
+                tk.x += tk.vx * dt;
+                tk.y += tk.vy * dt;
+
+                // crush destroys instantly
+                if (L < tankCfg.crushRadius) {
+                    killTank(tk);
+                    continue;
+                }
+
+                // shoot
+                tk.shootCd = Math.max(0, tk.shootCd - dt);
+                if (tk.shootCd <= 0 && L < tankCfg.shootRange) {
+                    tk.shootCd = rnd(tankCfg.shootEvery[0], tankCfg.shootEvery[1]);
+                    tankShoot(tk);
+                }
+            }
+
+            // bullets
+            for (let i = tankBullets.length - 1; i >= 0; i--) {
+                const b = tankBullets[i];
+                b.life -= dt;
+                b.x += b.vx * dt;
+                b.y += b.vy * dt;
+                if (b.life <= 0) { tankBullets.splice(i, 1); continue; }
+
+                const d = len(b.x - player.x, b.y - (player.y - 80));
+                if (d < tankCfg.hitRadius) {
+                    tankBullets.splice(i, 1);
+                    damagePlayer(tankCfg.bulletDmg);
+                }
+            }
+
+            // attacks
+            beamAttack(dt);
+            tailAttack(dt);
+            stompAttack();
+
+            // FX timers
+            if (fx.beam) {
+                fx.beam.t -= dt;
+                fx.beam.p = Math.min(1, fx.beam.p + dt * 18);
+                if (fx.beam.t <= 0) fx.beam = null;
+            }
+            fx.stomp = Math.max(0, fx.stomp - dt);
+            fx.flash = Math.max(0, fx.flash - dt * 1.4);
+
+            // camera follow + shake
+            const targetX = player.x - innerWidth * 0.5;
+            const targetY = player.y - innerHeight * 0.5;
+            cam.x = lerp(cam.x, targetX, 0.09);
+            cam.y = lerp(cam.y, targetY, 0.09);
+            shake = lerp(shake, 0, 0.09);
+
+            // particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.life -= dt;
+                p.vy += p.g * dt;
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vx *= 0.985;
+                p.vy *= 0.985;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            updateHUD();
+        }
+
+        // ========================
+        // Draw frame
+        // ========================
+        function draw() {
+            const sx = (Math.random() - 0.5) * shake;
+            const sy = (Math.random() - 0.5) * shake;
+
+            drawSkyDay();
+
+            ctx.save();
+            ctx.translate(-cam.x + sx, -cam.y + sy);
+
+            drawRoadsAndGround();
+            drawBuildings();
+            drawTanks();
+            drawBoss();
+            drawPlayer();
+            drawFX();
+
+            ctx.restore();
+
+            drawBossArrowScreen();
+        }
+
+        // ========================
+        // Game lifecycle
+        // ========================
+        function startGame({ sound }) {
+            if (sound) enableAudio();
+
+            running = true;
+            time = 0;
+            shake = 0;
+            setScore(0);
+
+            player.x = 0; player.y = 0;
+            player.vx = 0; player.vy = 0;
+            player.facing = 1;
+            player.energy = 100;
+            player.hp = player.maxHP;
+            player.invuln = 0;
+            player.stompCd = 0;
+
+            spawnCity();
+
+            boss.active = false;
+            bossHud.style.display = "none";
+            boss.phase = "idle";
+            nextBossAt = 30;
+            eventFX.t = 0;
+            hideBossEvent();
+            document.body.style.background = "#bfe6ff";
+
+            tanks.length = 0;
+            tankBullets.length = 0;
+            nextTankSpawnAt = 3;
+
+            particles.length = 0;
+            fx.beam = null; fx.stomp = 0; fx.flash = 0;
+
+            updateHUD();
+            landing.classList.add("hidden");
+            gameOver.classList.add("hidden");
+        }
+
+        function endGame() {
+            running = false;
+            setBeamLoop(false);
+            updateBeamVolume(0);
+            finalScoreEl.textContent = pad6(score);
+            gameOver.classList.remove("hidden");
+        }
+
+        // ========================
+        // Buttons
+        // ========================
+        startBtn.addEventListener("click", async () => {
+            await loadAssets();
+            await enableAudio();
+            startGame({ sound: true });
+        });
+
+        startSilentBtn.addEventListener("click", async () => {
+            await loadAssets();
+            startGame({ sound: false });
+        });
+
+        restartBtn.addEventListener("click", () => startGame({ sound: audio.enabled }));
+
+        backToMenuBtn.addEventListener("click", () => {
+            running = false;
+            setBeamLoop(false);
+            gameOver.classList.add("hidden");
+            landing.classList.remove("hidden");
+        });
+
+        // ========================
+        // Main loop
+        // ========================
+        let last = performance.now();
+        function loop() {
+            const n = performance.now();
+            const dt = Math.min(0.033, (n - last) / 1000);
+            last = n;
+
+            update(dt);
+            if (running) draw();
+
+            requestAnimationFrame(loop);
+        }
+
+        // init
+        elScore.textContent = pad6(0);
+        updateHUD();
+        requestAnimationFrame(loop);
+    })();
+</script>
+</body>
+</html>
